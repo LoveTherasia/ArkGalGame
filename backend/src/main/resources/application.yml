@@ -1,0 +1,92 @@
+server:
+  port: ${SERVER_PORT:5000}
+  shutdown: graceful
+
+spring:
+  application:
+    name: arkgalgame-backend
+  lifecycle:
+    timeout-per-shutdown-phase: 30s
+  mvc:
+    async:
+      # SSE streams stay open while a generation job is running.
+      request-timeout: 30m
+  servlet:
+    multipart:
+      max-file-size: 20MB
+      max-request-size: 25MB
+  flyway:
+    # Local H2 uses ddl-auto; production enables Flyway explicitly.
+    enabled: false
+  datasource:
+    url: ${DB_URL:jdbc:h2:file:./data/arkgalgame;AUTO_SERVER=TRUE}
+    driver-class-name: org.h2.Driver
+    username: ${DB_USERNAME:sa}
+    password: ${DB_PASSWORD:}
+  jpa:
+    hibernate:
+      ddl-auto: update
+    open-in-view: false
+  cache:
+    type: simple
+  data:
+    redis:
+      repositories:
+        enabled: false
+  jackson:
+    default-property-inclusion: non_null
+  ai:
+    openai:
+      api-key: ${AI_API_KEY:not-configured}
+      base-url: ${AI_BASE_URL:https://api.deepseek.com}
+      chat:
+        options:
+          model: ${AI_MODEL:deepseek-chat}
+          temperature: 0.5
+          # 3–8 questions plus explanations need more output room than the model default.
+          max-tokens: 8192
+
+app:
+  security:
+    api-key: ${GALGAME_API_KEY:dev-key-change-me}
+    allowed-origins:
+      - http://localhost:3000
+      - http://localhost:5173
+      - http://127.0.0.1:3000
+      - http://127.0.0.1:5173
+  webgal:
+    # Bound as String and resolved by WebGalProperties. A leading "../" is safe now;
+    # Spring's Path converter would normalize it to null on Windows.
+    base-dir: ${WEBGAL_BASE_DIR:.}
+    game-root: ${WEBGAL_GAME_ROOT:../WebGAL/packages/webgal/public/game}
+    # Empty means: derive from game-root/scene/start.txt
+    start-file: ${WEBGAL_START_FILE:}
+  character-prompt-file: ${CHARACTER_PROMPT_FILE:../scripts_generator/nene.txt}
+  jobs:
+    core-pool-size: ${JOB_CORE_POOL_SIZE:2}
+    max-pool-size: ${JOB_MAX_POOL_SIZE:4}
+    queue-capacity: ${JOB_QUEUE_CAPACITY:8}
+    max-jobs: ${JOB_MAX_JOBS:100}
+    ttl-minutes: ${JOB_TTL_MINUTES:30}
+    cleanup-ms: ${JOB_CLEANUP_MS:60000}
+    heartbeat-ms: ${JOB_HEARTBEAT_MS:15000}
+    emitter-timeout-ms: ${JOB_EMITTER_TIMEOUT_MS:1800000}
+
+management:
+  health:
+    # Redis is optional in the default profile; a missing Redis must not make
+    # /actuator/health report DOWN. The redis profile re-enables this indicator.
+    redis:
+      enabled: false
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      show-details: never
+
+logging:
+  level:
+    com.arkgalgame: INFO
+    org.springframework.ai: INFO

@@ -1,0 +1,2557 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#0b0d10" />
+    <title>ArkGalGame · 论文视觉小说生成器</title>
+    <style>
+      :root {
+        color-scheme: dark;
+        --bg: #0b0d10;
+        --bg-elevated: #11151b;
+        --panel: rgba(18, 23, 30, 0.86);
+        --panel-solid: #12171e;
+        --line: rgba(255, 255, 255, 0.09);
+        --line-strong: rgba(255, 255, 255, 0.16);
+        --text: #f3f0e8;
+        --muted: #99a2ad;
+        --muted-2: #6f7884;
+        --gold: #e7b34b;
+        --gold-bright: #ffd98a;
+        --green: #57d6a1;
+        --red: #ff7474;
+        --blue: #7ab8ff;
+        --radius: 18px;
+        --shadow: 0 24px 70px rgba(0, 0, 0, 0.35);
+        --sans: "Inter", "Microsoft YaHei", "PingFang SC", "Noto Sans SC", "Hiragino Sans GB", system-ui, sans-serif;
+        --serif: "Songti SC", "STSong", "SimSun", "Noto Serif SC", serif;
+        --mono: "JetBrains Mono", "Cascadia Code", "SFMono-Regular", Consolas, monospace;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      html {
+        min-height: 100%;
+        background: var(--bg);
+      }
+
+      body {
+        margin: 0;
+        min-height: 100vh;
+        color: var(--text);
+        font-family: var(--sans);
+        background:
+          radial-gradient(ellipse 80% 50% at 15% -10%, rgba(231, 179, 75, 0.14), transparent 60%),
+          radial-gradient(ellipse 60% 45% at 100% 10%, rgba(92, 130, 190, 0.12), transparent 60%),
+          linear-gradient(180deg, #0c0f13 0%, #090b0e 100%);
+        line-height: 1.55;
+      }
+
+      body::before {
+        content: "";
+        position: fixed;
+        inset: 0;
+        pointer-events: none;
+        z-index: 0;
+        background-image:
+          linear-gradient(rgba(255, 255, 255, 0.035) 1px, transparent 1px),
+          linear-gradient(90deg, rgba(255, 255, 255, 0.035) 1px, transparent 1px);
+        background-size: 64px 64px;
+        mask-image: linear-gradient(180deg, rgba(0, 0, 0, 0.8), transparent 82%);
+      }
+
+      a {
+        color: var(--gold-bright);
+        text-decoration: none;
+      }
+
+      a:hover {
+        text-decoration: underline;
+      }
+
+      code {
+        font-family: var(--mono);
+        font-size: 0.88em;
+        color: #d8d2c4;
+        background: rgba(255, 255, 255, 0.06);
+        border: 1px solid rgba(255, 255, 255, 0.07);
+        border-radius: 6px;
+        padding: 0.1em 0.35em;
+      }
+
+      .hidden {
+        display: none !important;
+      }
+
+      .topbar {
+        position: relative;
+        z-index: 2;
+        width: min(1180px, calc(100% - 40px));
+        margin: 0 auto;
+        padding: 22px 0;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 18px;
+      }
+
+      .brand {
+        display: inline-flex;
+        align-items: center;
+        gap: 12px;
+        color: var(--text);
+        text-decoration: none;
+      }
+
+      .brand:hover {
+        text-decoration: none;
+      }
+
+      .brand-mark {
+        width: 38px;
+        height: 38px;
+        display: grid;
+        place-items: center;
+        border-radius: 10px;
+        color: #15100a;
+        font-weight: 900;
+        font-size: 20px;
+        background: linear-gradient(135deg, var(--gold-bright), var(--gold));
+        box-shadow: 0 0 30px rgba(231, 179, 75, 0.28);
+      }
+
+      .brand-text {
+        font-weight: 800;
+        letter-spacing: 0.14em;
+        font-size: 13px;
+      }
+
+      .brand-text span {
+        color: var(--gold);
+        margin-left: 4px;
+      }
+
+      .topbar-right {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+      }
+
+      .status-pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        min-height: 34px;
+        padding: 0 13px;
+        border-radius: 999px;
+        border: 1px solid var(--line);
+        background: rgba(255, 255, 255, 0.035);
+        color: var(--muted);
+        font-size: 12px;
+        white-space: nowrap;
+      }
+
+      .status-pill .dot {
+        width: 7px;
+        height: 7px;
+        border-radius: 50%;
+        background: var(--muted-2);
+        box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.04);
+      }
+
+      .status-pill.status-ok {
+        color: var(--green);
+        border-color: rgba(87, 214, 161, 0.22);
+        background: rgba(87, 214, 161, 0.06);
+      }
+
+      .status-pill.status-ok .dot {
+        background: var(--green);
+      }
+
+      .status-pill.status-warn {
+        color: var(--gold-bright);
+        border-color: rgba(231, 179, 75, 0.24);
+        background: rgba(231, 179, 75, 0.06);
+      }
+
+      .status-pill.status-warn .dot {
+        background: var(--gold);
+      }
+
+      .status-pill.status-error {
+        color: var(--red);
+        border-color: rgba(255, 116, 116, 0.24);
+        background: rgba(255, 116, 116, 0.06);
+      }
+
+      .status-pill.status-error .dot {
+        background: var(--red);
+      }
+
+      .status-pill.status-checking .dot {
+        background: var(--blue);
+        animation: pulse 1.2s ease-in-out infinite;
+      }
+
+      .ghost-button,
+      .secondary-button,
+      .primary-button {
+        font: inherit;
+        cursor: pointer;
+        border-radius: 10px;
+        transition:
+          transform 0.18s ease,
+          border-color 0.18s ease,
+          background 0.18s ease,
+          color 0.18s ease;
+      }
+
+      .ghost-button {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-height: 36px;
+        padding: 0 14px;
+        color: var(--muted);
+        border: 1px solid var(--line);
+        background: transparent;
+        text-decoration: none;
+        font-size: 12px;
+      }
+
+      .ghost-button:hover {
+        color: var(--text);
+        border-color: var(--line-strong);
+        text-decoration: none;
+      }
+
+      .page {
+        position: relative;
+        z-index: 1;
+        width: min(1180px, calc(100% - 40px));
+        margin: 0 auto;
+        padding: 26px 0 70px;
+      }
+
+      .hero {
+        max-width: 900px;
+        padding: 34px 0 40px;
+        animation: rise 0.7s ease both;
+      }
+
+      .eyebrow {
+        margin: 0 0 18px;
+        color: var(--gold);
+        font-size: 11px;
+        font-weight: 700;
+        letter-spacing: 0.28em;
+      }
+
+      .hero h1 {
+        margin: 0;
+        font-family: var(--serif);
+        font-size: clamp(2.4rem, 6vw, 4.3rem);
+        line-height: 1.16;
+        letter-spacing: -0.02em;
+        font-weight: 700;
+      }
+
+      .hero h1 em {
+        color: var(--gold-bright);
+        font-style: normal;
+        text-shadow: 0 0 48px rgba(231, 179, 75, 0.18);
+      }
+
+      .hero-sub {
+        max-width: 650px;
+        margin: 22px 0 0;
+        color: var(--muted);
+        font-size: 15px;
+        line-height: 1.85;
+      }
+
+      .hero-tags {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 9px;
+        margin-top: 24px;
+      }
+
+      .hero-tag {
+        padding: 6px 11px;
+        border-radius: 999px;
+        border: 1px solid var(--line);
+        color: var(--muted);
+        font-size: 11px;
+        letter-spacing: 0.06em;
+        background: rgba(255, 255, 255, 0.025);
+      }
+
+      .layout {
+        display: grid;
+        grid-template-columns: minmax(0, 1.18fr) minmax(320px, 0.82fr);
+        gap: 22px;
+        align-items: start;
+      }
+
+      .panel {
+        position: relative;
+        border: 1px solid var(--line);
+        border-radius: var(--radius);
+        background: var(--panel);
+        box-shadow: var(--shadow);
+        backdrop-filter: blur(16px);
+        padding: 26px;
+        animation: rise 0.7s 0.08s ease both;
+      }
+
+      .panel::after {
+        content: "";
+        position: absolute;
+        inset: 0;
+        border-radius: inherit;
+        pointer-events: none;
+        background: linear-gradient(135deg, rgba(255, 255, 255, 0.055), transparent 38%);
+      }
+
+      .panel > * {
+        position: relative;
+        z-index: 1;
+      }
+
+      .panel-head {
+        display: flex;
+        align-items: flex-start;
+        gap: 14px;
+        margin-bottom: 22px;
+      }
+
+      .step-badge {
+        flex: 0 0 auto;
+        width: 34px;
+        height: 34px;
+        display: grid;
+        place-items: center;
+        border-radius: 9px;
+        color: var(--gold-bright);
+        font-family: var(--mono);
+        font-size: 12px;
+        font-weight: 700;
+        border: 1px solid rgba(231, 179, 75, 0.28);
+        background: rgba(231, 179, 75, 0.07);
+      }
+
+      .step-badge.error {
+        color: var(--red);
+        border-color: rgba(255, 116, 116, 0.3);
+        background: rgba(255, 116, 116, 0.08);
+      }
+
+      .panel-head h2 {
+        margin: 0;
+        font-size: 17px;
+        line-height: 1.3;
+        letter-spacing: 0.01em;
+      }
+
+      .panel-head p {
+        margin: 5px 0 0;
+        color: var(--muted);
+        font-size: 12px;
+        line-height: 1.6;
+      }
+
+      .drop-zone {
+        position: relative;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        min-height: 176px;
+        padding: 24px;
+        border: 1px dashed rgba(255, 255, 255, 0.18);
+        border-radius: 14px;
+        background:
+          radial-gradient(circle at 50% 0%, rgba(231, 179, 75, 0.07), transparent 65%),
+          rgba(255, 255, 255, 0.018);
+        text-align: center;
+        cursor: pointer;
+        outline: none;
+        transition:
+          border-color 0.2s ease,
+          background 0.2s ease,
+          transform 0.2s ease;
+      }
+
+      .drop-zone:hover,
+      .drop-zone:focus-visible,
+      .drop-zone.is-dragging {
+        border-color: rgba(231, 179, 75, 0.55);
+        background:
+          radial-gradient(circle at 50% 0%, rgba(231, 179, 75, 0.13), transparent 65%),
+          rgba(231, 179, 75, 0.03);
+      }
+
+      .drop-zone.is-disabled {
+        opacity: 0.55;
+        cursor: not-allowed;
+      }
+
+      .drop-icon {
+        display: grid;
+        place-items: center;
+        width: 42px;
+        height: 42px;
+        margin-bottom: 12px;
+        border-radius: 50%;
+        border: 1px solid rgba(231, 179, 75, 0.3);
+        color: var(--gold-bright);
+        font-size: 20px;
+        background: rgba(231, 179, 75, 0.06);
+      }
+
+      .drop-title {
+        margin: 0;
+        font-size: 14px;
+        font-weight: 600;
+      }
+
+      .drop-hint {
+        margin: 7px 0 0;
+        color: var(--muted-2);
+        font-size: 11px;
+      }
+
+      .file-meta {
+        display: inline-flex;
+        align-items: center;
+        gap: 10px;
+        max-width: 100%;
+        margin-top: 16px;
+        padding: 7px 9px 7px 12px;
+        border-radius: 999px;
+        border: 1px solid rgba(87, 214, 161, 0.24);
+        background: rgba(87, 214, 161, 0.06);
+        color: var(--green);
+        font-size: 12px;
+      }
+
+      .file-meta #fileName {
+        max-width: 260px;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+
+      .file-meta #fileSize {
+        color: var(--muted);
+        font-family: var(--mono);
+        font-size: 10px;
+      }
+
+      .icon-button {
+        display: grid;
+        place-items: center;
+        width: 22px;
+        height: 22px;
+        padding: 0;
+        border: 0;
+        border-radius: 50%;
+        color: var(--muted);
+        background: rgba(255, 255, 255, 0.07);
+        cursor: pointer;
+        font-size: 15px;
+        line-height: 1;
+      }
+
+      .icon-button:hover {
+        color: var(--text);
+        background: rgba(255, 255, 255, 0.13);
+      }
+
+      .field {
+        margin-top: 20px;
+      }
+
+      .field > label {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        margin-bottom: 8px;
+        color: #d8dbe0;
+        font-size: 12px;
+        font-weight: 700;
+        letter-spacing: 0.03em;
+      }
+
+      .optional {
+        color: var(--muted-2);
+        font-size: 10px;
+        font-weight: 500;
+        letter-spacing: 0.08em;
+      }
+
+      input[type="text"],
+      input[type="url"],
+      input[type="password"],
+      textarea,
+      select {
+        width: 100%;
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        background: rgba(4, 6, 8, 0.48);
+        color: var(--text);
+        font: inherit;
+        font-size: 13px;
+        padding: 11px 13px;
+        outline: none;
+        transition:
+          border-color 0.18s ease,
+          box-shadow 0.18s ease,
+          background 0.18s ease;
+      }
+
+      textarea {
+        min-height: 102px;
+        resize: vertical;
+        line-height: 1.7;
+      }
+
+      input::placeholder,
+      textarea::placeholder {
+        color: #5e6670;
+      }
+
+      input:focus,
+      textarea:focus,
+      select:focus {
+        border-color: rgba(231, 179, 75, 0.55);
+        box-shadow: 0 0 0 3px rgba(231, 179, 75, 0.1);
+        background: rgba(4, 6, 8, 0.7);
+      }
+
+      select {
+        appearance: none;
+        background-image:
+          linear-gradient(45deg, transparent 50%, var(--muted) 50%),
+          linear-gradient(135deg, var(--muted) 50%, transparent 50%);
+        background-position:
+          calc(100% - 17px) calc(50% - 2px),
+          calc(100% - 12px) calc(50% - 2px);
+        background-size:
+          5px 5px,
+          5px 5px;
+        background-repeat: no-repeat;
+        padding-right: 34px;
+      }
+
+      .field-hint {
+        margin: 7px 0 0;
+        color: var(--muted-2);
+        font-size: 11px;
+        line-height: 1.6;
+      }
+
+      .asset-strip {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        margin-top: 16px;
+      }
+
+      .asset-group {
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 6px;
+      }
+
+      .asset-label {
+        width: 34px;
+        color: var(--muted-2);
+        font-size: 10px;
+        letter-spacing: 0.12em;
+      }
+
+      .asset-chip {
+        padding: 3px 7px;
+        border-radius: 5px;
+        border: 1px solid var(--line);
+        color: var(--muted);
+        background: rgba(255, 255, 255, 0.025);
+        font-family: var(--mono);
+        font-size: 9px;
+      }
+
+      .asset-chip.more {
+        color: var(--gold);
+        border-color: rgba(231, 179, 75, 0.2);
+      }
+
+      .settings {
+        margin-top: 20px;
+        border-top: 1px solid var(--line);
+        padding-top: 18px;
+      }
+
+      .settings summary {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        color: var(--muted);
+        font-size: 12px;
+        cursor: pointer;
+        list-style: none;
+        user-select: none;
+      }
+
+      .settings summary::-webkit-details-marker {
+        display: none;
+      }
+
+      .settings summary::before {
+        content: "+";
+        display: inline-grid;
+        place-items: center;
+        width: 18px;
+        height: 18px;
+        margin-right: 8px;
+        border-radius: 5px;
+        border: 1px solid var(--line);
+        color: var(--muted);
+        font-family: var(--mono);
+        font-size: 11px;
+      }
+
+      .settings[open] summary::before {
+        content: "−";
+      }
+
+      .settings summary span {
+        margin-left: auto;
+        color: var(--muted-2);
+        font-size: 10px;
+      }
+
+      .settings-grid {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 0 14px;
+        margin-top: 14px;
+      }
+
+      .settings-grid .field {
+        margin-top: 0;
+      }
+
+      .test-row {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        margin-top: 14px;
+      }
+
+      .connection-result {
+        color: var(--muted);
+        font-size: 11px;
+      }
+
+      .connection-result.ok {
+        color: var(--green);
+      }
+
+      .connection-result.error {
+        color: var(--red);
+      }
+
+      .primary-button,
+      .secondary-button {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 9px;
+        min-height: 44px;
+        padding: 0 18px;
+        border: 1px solid transparent;
+        font-size: 13px;
+        font-weight: 700;
+        letter-spacing: 0.03em;
+      }
+
+      .primary-button {
+        color: #17120a;
+        background: linear-gradient(135deg, var(--gold-bright), var(--gold));
+        box-shadow: 0 10px 30px rgba(231, 179, 75, 0.18);
+        text-decoration: none;
+      }
+
+      .primary-button:hover {
+        transform: translateY(-1px);
+        box-shadow: 0 14px 36px rgba(231, 179, 75, 0.24);
+        text-decoration: none;
+      }
+
+      .primary-button:active {
+        transform: translateY(0);
+      }
+
+      .primary-button:disabled {
+        cursor: wait;
+        opacity: 0.72;
+        transform: none;
+      }
+
+      .secondary-button {
+        color: var(--text);
+        border-color: var(--line-strong);
+        background: rgba(255, 255, 255, 0.035);
+      }
+
+      .secondary-button:hover {
+        border-color: rgba(231, 179, 75, 0.4);
+        background: rgba(231, 179, 75, 0.06);
+      }
+
+      .secondary-button:disabled {
+        cursor: not-allowed;
+        opacity: 0.55;
+      }
+
+      .generate-button {
+        width: 100%;
+        margin-top: 20px;
+      }
+
+      .button-spinner {
+        width: 14px;
+        height: 14px;
+        border: 2px solid rgba(23, 18, 10, 0.25);
+        border-top-color: #17120a;
+        border-radius: 50%;
+        animation: spin 0.8s linear infinite;
+      }
+
+      .privacy-note {
+        margin: 12px 0 0;
+        color: var(--muted-2);
+        font-size: 10px;
+        line-height: 1.6;
+      }
+
+      .inline-error {
+        margin-top: 16px;
+        padding: 11px 13px;
+        border: 1px solid rgba(255, 116, 116, 0.24);
+        border-radius: 10px;
+        background: rgba(255, 116, 116, 0.06);
+        color: #ffb0b0;
+        font-size: 12px;
+        line-height: 1.6;
+      }
+
+      .side {
+        display: flex;
+        flex-direction: column;
+        gap: 22px;
+      }
+
+      .side .panel {
+        animation-delay: 0.16s;
+      }
+
+      .progress-panel {
+        min-height: 320px;
+      }
+
+      .progress-top {
+        display: flex;
+        align-items: flex-end;
+        justify-content: space-between;
+        gap: 12px;
+        margin-bottom: 12px;
+      }
+
+      .progress-time {
+        display: flex;
+        align-items: baseline;
+        gap: 7px;
+        color: var(--gold-bright);
+        font-family: var(--mono);
+        font-size: 22px;
+        line-height: 1;
+      }
+
+      .progress-time-label {
+        color: var(--muted-2);
+        font-family: var(--sans);
+        font-size: 10px;
+        letter-spacing: 0.08em;
+      }
+
+      .progress-bar {
+        position: relative;
+        height: 7px;
+        overflow: hidden;
+        border-radius: 999px;
+        background: rgba(255, 255, 255, 0.07);
+      }
+
+      .progress-bar span {
+        display: block;
+        width: 0;
+        height: 100%;
+        border-radius: inherit;
+        background: linear-gradient(90deg, var(--gold), var(--gold-bright));
+        transition: width 0.45s ease;
+      }
+
+      .progress-bar span::after {
+        content: "";
+        display: block;
+        width: 100%;
+        height: 100%;
+        background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.55), transparent);
+        animation: shimmer 1.6s linear infinite;
+      }
+
+      .stage-list {
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+        margin: 22px 0 0;
+        padding: 0;
+        list-style: none;
+      }
+
+      .stage-list li {
+        display: flex;
+        align-items: flex-start;
+        gap: 12px;
+        padding: 9px 0;
+        color: var(--muted-2);
+        transition: color 0.2s ease;
+      }
+
+      .stage-dot {
+        flex: 0 0 auto;
+        width: 18px;
+        height: 18px;
+        margin-top: 2px;
+        border: 1px solid var(--line);
+        border-radius: 50%;
+        background: rgba(255, 255, 255, 0.02);
+        transition: all 0.2s ease;
+      }
+
+      .stage-list strong {
+        display: block;
+        color: inherit;
+        font-size: 12px;
+        font-weight: 650;
+        line-height: 1.5;
+      }
+
+      .stage-list small {
+        display: block;
+        margin-top: 2px;
+        color: var(--muted-2);
+        font-size: 10px;
+        line-height: 1.5;
+      }
+
+      .stage-list li.active {
+        color: var(--gold-bright);
+      }
+
+      .stage-list li.active .stage-dot {
+        border-color: var(--gold);
+        background: var(--gold);
+        box-shadow: 0 0 0 4px rgba(231, 179, 75, 0.12);
+        animation: pulse 1.4s ease-in-out infinite;
+      }
+
+      .stage-list li.done {
+        color: var(--muted);
+      }
+
+      .stage-list li.done .stage-dot {
+        border-color: rgba(87, 214, 161, 0.45);
+        background: var(--green);
+      }
+
+      .stage-list li.failed {
+        color: var(--red);
+      }
+
+      .stage-list li.failed .stage-dot {
+        border-color: var(--red);
+        background: var(--red);
+      }
+
+      .progress-note {
+        margin: 18px 0 0;
+        padding-top: 15px;
+        border-top: 1px solid var(--line);
+        color: var(--muted-2);
+        font-size: 10px;
+        line-height: 1.7;
+      }
+
+      .result-meta {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 10px;
+        margin-bottom: 16px;
+      }
+
+      .result-meta > div {
+        padding: 10px 12px;
+        border: 1px solid var(--line);
+        border-radius: 9px;
+        background: rgba(255, 255, 255, 0.02);
+      }
+
+      .result-meta > div:last-child:nth-child(odd) {
+        grid-column: 1 / -1;
+      }
+
+      .result-meta span,
+      .result-path span {
+        display: block;
+        margin-bottom: 4px;
+        color: var(--muted-2);
+        font-size: 9px;
+        letter-spacing: 0.1em;
+        text-transform: uppercase;
+      }
+
+      .result-meta strong {
+        display: block;
+        overflow: hidden;
+        color: var(--text);
+        font-size: 12px;
+        font-weight: 650;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+
+      .result-path {
+        margin-bottom: 16px;
+        padding: 10px 12px;
+        border: 1px solid var(--line);
+        border-radius: 9px;
+        background: rgba(255, 255, 255, 0.02);
+      }
+
+      .result-path code {
+        display: block;
+        overflow: hidden;
+        color: var(--green);
+        font-size: 10px;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+
+      .script-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        margin-bottom: 8px;
+      }
+
+      .script-head h3 {
+        margin: 0;
+        font-size: 12px;
+        letter-spacing: 0.04em;
+      }
+
+      .script-actions {
+        display: flex;
+        gap: 6px;
+      }
+
+      .script-actions button {
+        padding: 4px 8px;
+        border: 1px solid var(--line);
+        border-radius: 6px;
+        color: var(--muted);
+        background: rgba(255, 255, 255, 0.025);
+        font: inherit;
+        font-size: 10px;
+        cursor: pointer;
+      }
+
+      .script-actions button:hover {
+        color: var(--text);
+        border-color: var(--line-strong);
+      }
+
+      .script-preview {
+        max-height: 300px;
+        margin: 0;
+        padding: 14px;
+        overflow: auto;
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        background: rgba(0, 0, 0, 0.35);
+        color: #cfd4d9;
+        font-family: var(--mono);
+        font-size: 10px;
+        line-height: 1.75;
+        white-space: pre-wrap;
+        word-break: break-word;
+      }
+
+      .script-preview.collapsed {
+        max-height: 120px;
+        overflow: hidden;
+        mask-image: linear-gradient(180deg, #000 55%, transparent 100%);
+      }
+
+      .result-actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 9px;
+        margin-top: 16px;
+      }
+
+      .result-actions .primary-button {
+        flex: 1;
+        text-decoration: none;
+      }
+
+      .result-actions .secondary-button {
+        flex: 1;
+      }
+
+      .error-panel {
+        border-color: rgba(255, 116, 116, 0.2);
+      }
+
+      .error-panel #errorMessage {
+        margin: 0 0 16px;
+        padding: 12px 14px;
+        border: 1px solid rgba(255, 116, 116, 0.2);
+        border-radius: 10px;
+        background: rgba(255, 116, 116, 0.05);
+        color: #ffb4b4;
+        font-size: 12px;
+        line-height: 1.7;
+        white-space: pre-wrap;
+      }
+
+      .info-panel h2 {
+        margin: 0 0 16px;
+        font-size: 13px;
+        letter-spacing: 0.08em;
+        color: var(--muted);
+        text-transform: uppercase;
+      }
+
+      .how-list {
+        display: flex;
+        flex-direction: column;
+        gap: 14px;
+        margin: 0;
+        padding: 0;
+        list-style: none;
+      }
+
+      .how-list li {
+        display: flex;
+        gap: 12px;
+      }
+
+      .how-list li > span {
+        flex: 0 0 auto;
+        width: 22px;
+        height: 22px;
+        display: grid;
+        place-items: center;
+        border-radius: 50%;
+        border: 1px solid var(--line);
+        color: var(--gold);
+        font-family: var(--mono);
+        font-size: 9px;
+      }
+
+      .how-list strong {
+        display: block;
+        font-size: 11px;
+        font-weight: 650;
+      }
+
+      .how-list p {
+        margin: 3px 0 0;
+        color: var(--muted-2);
+        font-size: 10px;
+        line-height: 1.6;
+      }
+
+      footer {
+        position: relative;
+        z-index: 1;
+        width: min(1180px, calc(100% - 40px));
+        margin: 0 auto;
+        padding: 22px 0 34px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 14px;
+        border-top: 1px solid var(--line);
+        color: var(--muted-2);
+        font-size: 10px;
+        letter-spacing: 0.06em;
+      }
+
+      .toast-container {
+        position: fixed;
+        right: 20px;
+        bottom: 20px;
+        z-index: 50;
+        display: flex;
+        flex-direction: column;
+        align-items: flex-end;
+        gap: 8px;
+        pointer-events: none;
+      }
+
+      .toast {
+        max-width: min(360px, calc(100vw - 40px));
+        padding: 10px 14px;
+        border: 1px solid var(--line-strong);
+        border-radius: 9px;
+        background: rgba(17, 21, 27, 0.96);
+        color: var(--text);
+        box-shadow: var(--shadow);
+        font-size: 12px;
+        opacity: 0;
+        transform: translateY(8px);
+        transition:
+          opacity 0.25s ease,
+          transform 0.25s ease;
+      }
+
+      .toast.show {
+        opacity: 1;
+        transform: translateY(0);
+      }
+
+      .toast.success {
+        border-color: rgba(87, 214, 161, 0.3);
+        color: var(--green);
+      }
+
+      .toast.error {
+        border-color: rgba(255, 116, 116, 0.3);
+        color: #ffb4b4;
+      }
+
+      @keyframes rise {
+        from {
+          opacity: 0;
+          transform: translateY(14px);
+        }
+        to {
+          opacity: 1;
+          transform: translateY(0);
+        }
+      }
+
+      @keyframes pulse {
+        0%,
+        100% {
+          opacity: 1;
+        }
+        50% {
+          opacity: 0.45;
+        }
+      }
+
+      @keyframes spin {
+        to {
+          transform: rotate(360deg);
+        }
+      }
+
+      @keyframes shimmer {
+        from {
+          transform: translateX(-100%);
+        }
+        to {
+          transform: translateX(100%);
+        }
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        *,
+        *::before,
+        *::after {
+          animation-duration: 0.01ms !important;
+          animation-iteration-count: 1 !important;
+          transition-duration: 0.01ms !important;
+          scroll-behavior: auto !important;
+        }
+      }
+
+      @media (max-width: 900px) {
+        .layout {
+          grid-template-columns: 1fr;
+        }
+
+        .side {
+          order: 2;
+        }
+
+        .form-panel {
+          order: 1;
+        }
+
+        .hero {
+          padding: 18px 0 30px;
+        }
+      }
+
+      @media (max-width: 640px) {
+        .topbar,
+        .page,
+        footer {
+          width: min(100% - 28px, 1180px);
+        }
+
+        .topbar {
+          padding: 16px 0;
+          flex-wrap: wrap;
+        }
+
+        .topbar-right {
+          width: 100%;
+          justify-content: space-between;
+        }
+
+        .status-pill {
+          max-width: calc(100vw - 150px);
+          overflow: hidden;
+          text-overflow: ellipsis;
+        }
+
+        .panel {
+          padding: 20px;
+          border-radius: 14px;
+        }
+
+        .settings-grid {
+          grid-template-columns: 1fr;
+        }
+
+        .hero h1 {
+          font-size: clamp(2rem, 11vw, 3rem);
+        }
+
+        .result-meta {
+          grid-template-columns: 1fr;
+        }
+
+        footer {
+          flex-direction: column;
+          align-items: flex-start;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header class="topbar">
+      <a class="brand" href="./" aria-label="返回 WebGAL 标题页">
+        <span class="brand-mark">A</span>
+        <span class="brand-text">ARK<span>GALGAME</span></span>
+      </a>
+      <div class="topbar-right">
+        <span id="backendStatus" class="status-pill status-checking">
+          <span class="dot"></span>
+          <span id="backendStatusText">检查后端…</span>
+        </span>
+        <a class="ghost-button" href="./">返回标题</a>
+      </div>
+    </header>
+
+    <main class="page">
+      <section class="hero">
+        <p class="eyebrow">PAPER → VISUAL NOVEL</p>
+        <h1>把一篇论文，<br /><em>变成一场视觉小说。</em></h1>
+        <p class="hero-sub">
+          上传 PDF / DOCX / TXT，AI 会提炼知识点、按文档篇幅设计 3–8 道题，把角色请进课堂，
+          最后写入 WebGAL 的 <code>start.txt</code>。生成完成后直接进入游戏即可试玩。
+        </p>
+        <div class="hero-tags">
+          <span class="hero-tag">Spring Boot + Spring AI</span>
+          <span class="hero-tag">WebGAL 4.5</span>
+          <span class="hero-tag">自适应题量 + 分数结局</span>
+          <span class="hero-tag">X-API-Key 鉴权</span>
+        </div>
+      </section>
+
+      <div class="layout">
+        <section class="panel form-panel">
+          <div class="panel-head">
+            <span class="step-badge">01</span>
+            <div>
+              <h2>选择论文，准备生成</h2>
+              <p>文件只在生成时上传到本机后端，不会经过第三方存储。</p>
+            </div>
+          </div>
+
+          <div
+            id="dropZone"
+            class="drop-zone"
+            role="button"
+            tabindex="0"
+            aria-label="上传论文文件"
+          >
+            <input id="paperFile" type="file" accept=".pdf,.docx,.txt" hidden />
+            <div class="drop-icon" aria-hidden="true">↑</div>
+            <p class="drop-title">拖入论文，或点击选择文件</p>
+            <p class="drop-hint">支持 PDF / DOCX / TXT · 最大 20MB</p>
+            <div id="fileMeta" class="file-meta hidden">
+              <span id="fileName"></span>
+              <span id="fileSize"></span>
+              <button id="clearFile" class="icon-button" type="button" aria-label="移除文件">×</button>
+            </div>
+          </div>
+
+          <div class="field">
+            <label for="characterPrompt">
+              角色设定
+              <span class="optional">可选</span>
+            </label>
+            <textarea
+              id="characterPrompt"
+              rows="4"
+              maxlength="4000"
+              placeholder="留空则使用服务器默认人设（诺艾尔）。也可以粘贴自定义角色提示词，AI 会自动标准化为角色名称 / 定位 / 说话风格 / 语气词。"
+            ></textarea>
+            <p class="field-hint">留空最省事；自定义时会先经过一次 AI 角色设定加工。</p>
+          </div>
+
+          <div class="field">
+            <label for="questionCount">
+              题目数量
+              <span class="optional">可选</span>
+            </label>
+            <select id="questionCount">
+              <option value="">自动（按文档篇幅，3–8 道）</option>
+              <option value="3">3 道</option>
+              <option value="4">4 道</option>
+              <option value="5">5 道</option>
+              <option value="6">6 道</option>
+              <option value="7">7 道</option>
+              <option value="8">8 道</option>
+            </select>
+            <p class="field-hint">自动模式按论文字数决定题量；也可以手动指定 3–8 道。题量会决定好结局分数线。</p>
+          </div>
+
+          <div class="field">
+            <label for="figureFile">
+              主角立绘
+              <span class="optional">可选</span>
+            </label>
+            <select id="figureFile">
+              <option value="">不使用立绘</option>
+            </select>
+            <p id="assetHint" class="field-hint">正在读取 WebGAL 素材清单…</p>
+          </div>
+
+          <div id="assetStrip" class="asset-strip" aria-live="polite"></div>
+
+          <details class="settings" id="settings">
+            <summary>连接设置 <span>API Key 仅保存在本机</span></summary>
+            <div class="settings-grid">
+              <div class="field">
+                <label for="apiBase">后端地址</label>
+                <input id="apiBase" type="url" placeholder="http://localhost:5000" spellcheck="false" />
+                <p class="field-hint">当前生效：<code id="effectiveBase">—</code></p>
+              </div>
+              <div class="field">
+                <label for="apiKey">X-API-Key</label>
+                <input id="apiKey" type="password" placeholder="GALGAME_API_KEY" autocomplete="off" spellcheck="false" />
+                <p class="field-hint">对应后端环境变量 <code>GALGAME_API_KEY</code>；本地默认 <code>dev-key-change-me</code>。</p>
+              </div>
+            </div>
+            <div class="test-row">
+              <button id="testConnection" type="button" class="secondary-button">测试连接</button>
+              <span id="connectionResult" class="connection-result"></span>
+            </div>
+          </details>
+
+          <div id="formError" class="inline-error hidden" role="alert"></div>
+
+          <button id="generateButton" type="button" class="primary-button generate-button">
+            <span class="button-label">开始生成</span>
+            <span class="button-spinner hidden" aria-hidden="true"></span>
+          </button>
+          <p class="privacy-note">
+            首次使用请先在“连接设置”填写 <code>X-API-Key</code>。生成会覆盖
+            <code>WebGAL/packages/webgal/public/game/scene/start.txt</code>，建议用版本控制保留历史脚本。
+          </p>
+        </section>
+
+        <aside class="side">
+          <section id="progressPanel" class="panel progress-panel hidden" aria-live="polite">
+            <div class="panel-head">
+              <span class="step-badge">02</span>
+              <div>
+                <h2>生成进度</h2>
+                <p id="progressSummary">正在准备…</p>
+              </div>
+            </div>
+            <div class="progress-top">
+              <div class="progress-time">
+                <span id="elapsed">00:00</span>
+                <span class="progress-time-label">已用时</span>
+              </div>
+            </div>
+            <div class="progress-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+              <span id="progressFill"></span>
+            </div>
+            <ol id="stageList" class="stage-list"></ol>
+            <p class="progress-note">
+              AI 生成通常需要 30–120 秒，长论文可能更久。后端通过 SSE 实时推送阶段；
+              SSE 中断时页面会自动回退到轮询，完成前进度条不会跳到 100%。
+            </p>
+          </section>
+
+          <section id="resultPanel" class="panel result-panel hidden">
+            <div class="panel-head">
+              <span class="step-badge">03</span>
+              <div>
+                <h2>生成完成</h2>
+                <p>start.txt 已更新，进入游戏即可试玩。</p>
+              </div>
+            </div>
+            <div class="result-meta">
+              <div><span>论文</span><strong id="resultTitle">—</strong></div>
+              <div><span>模型</span><strong id="resultModel">—</strong></div>
+              <div><span>耗时</span><strong id="resultDuration">—</strong></div>
+              <div><span>题目数量</span><strong id="resultQuestions">—</strong></div>
+              <div><span>脚本长度</span><strong id="resultLength">—</strong></div>
+            </div>
+            <div class="result-path">
+              <span>写入位置</span>
+              <code id="resultPath">—</code>
+            </div>
+            <div class="script-head">
+              <h3>脚本预览</h3>
+              <div class="script-actions">
+                <button id="toggleScript" type="button">展开</button>
+                <button id="copyScript" type="button">复制</button>
+              </div>
+            </div>
+            <pre id="scriptPreview" class="script-preview collapsed" aria-label="生成的 WebGAL 脚本"></pre>
+            <div class="result-actions">
+              <a class="primary-button" href="./">进入游戏</a>
+              <button id="generateAgain" type="button" class="secondary-button">再生成一次</button>
+            </div>
+          </section>
+
+          <section id="errorPanel" class="panel error-panel hidden" role="alert">
+            <div class="panel-head">
+              <span class="step-badge error">!</span>
+              <div>
+                <h2>生成失败</h2>
+                <p>检查后端日志或 API Key 后可以重试。</p>
+              </div>
+            </div>
+            <p id="errorMessage"></p>
+            <button id="retryButton" type="button" class="secondary-button">返回重试</button>
+          </section>
+
+          <section class="panel info-panel">
+            <h2>工作方式</h2>
+            <ol class="how-list">
+              <li>
+                <span>1</span>
+                <div>
+                  <strong>解析论文</strong>
+                  <p>PDFBox / Apache POI 提取标题、摘要与正文，超过 6000 字会截断。</p>
+                </div>
+              </li>
+              <li>
+                <span>2</span>
+                <div>
+                  <strong>两阶段 AI</strong>
+                  <p>先把角色提示词标准化，再按文档篇幅生成 3–8 道题，并带计分和分数结局的 WebGAL 脚本。</p>
+                </div>
+              </li>
+              <li>
+                <span>3</span>
+                <div>
+                  <strong>校验与写入</strong>
+                  <p>修复格式后原子替换 start.txt，WebGAL 刷新页面即可读取新剧本。</p>
+                </div>
+              </li>
+            </ol>
+          </section>
+        </aside>
+      </div>
+    </main>
+
+    <footer>
+      <span>ARKGALGAME · PAPER TO VISUAL NOVEL</span>
+      <span>Spring Boot + Spring AI · WebGAL</span>
+    </footer>
+
+    <div id="toastContainer" class="toast-container" aria-live="polite"></div>
+
+    <script>
+      (() => {
+        'use strict';
+
+        const STORAGE_BASE = 'arkgalgame.apiBase';
+        const STORAGE_KEY = 'arkgalgame.apiKey';
+        const MAX_FILE_SIZE = 20 * 1024 * 1024;
+        const SUPPORTED_EXTENSIONS = ['pdf', 'docx', 'txt'];
+        const STAGES = [
+          { key: 'parse', title: '上传并解析论文', detail: '提取标题、摘要与正文' },
+          { key: 'assets', title: '读取素材清单', detail: '匹配立绘、背景、BGM 与特效' },
+          { key: 'ai', title: 'AI 生成剧本', detail: '角色标准化 + 自适应题量 + 结局分支' },
+          { key: 'write', title: '写入 start.txt', detail: '格式修复后原子替换场景文件' },
+        ];
+
+        const $ = (id) => document.getElementById(id);
+        const state = {
+          file: null,
+          assets: null,
+          generating: false,
+          startTime: 0,
+          currentPercent: 0,
+          currentStageIndex: 0,
+          elapsedTimer: null,
+          progressTimer: null,
+          creepTimer: null,
+          fallbackTimers: [],
+          progressSupported: null,
+          progressMisses: 0,
+          pollInFlight: false,
+          scriptExpanded: false,
+          activeRequestId: '',
+          activeJobId: '',
+          jobAbortController: null,
+          jobPollTimer: null,
+          jobTerminal: false,
+        };
+
+        function readStorage(key) {
+          try {
+            return window.localStorage.getItem(key) || '';
+          } catch {
+            return '';
+          }
+        }
+
+        function writeStorage(key, value) {
+          try {
+            window.localStorage.setItem(key, value);
+          } catch {
+            // Private browsing or disabled storage: the page still works for this session.
+          }
+        }
+
+        function defaultApiBase() {
+          if (window.location.protocol === 'file:') {
+            return 'http://localhost:5000';
+          }
+          if (['3000', '5173'].includes(window.location.port)) {
+            return `${window.location.protocol}//${window.location.hostname}:5000`;
+          }
+          return '';
+        }
+
+        function getApiBase() {
+          let configured = $('apiBase').value.trim();
+          if (configured && !/^https?:\/\//i.test(configured)) {
+            configured = `http://${configured}`;
+          }
+          return (configured || defaultApiBase()).replace(/\/+$/, '');
+        }
+
+        function apiUrl(path) {
+          return `${getApiBase()}${path}`;
+        }
+
+        function getApiKey() {
+          return $('apiKey').value.trim();
+        }
+
+        function updateEffectiveBase() {
+          const base = getApiBase();
+          $('effectiveBase').textContent = base || `${window.location.origin}（同源 /api）`;
+          $('apiBase').placeholder = defaultApiBase() || '同源 /api';
+        }
+
+        function setBackendStatus(kind, text) {
+          const pill = $('backendStatus');
+          pill.className = `status-pill status-${kind}`;
+          $('backendStatusText').textContent = text;
+        }
+
+        function showFormError(message) {
+          $('formError').textContent = message;
+          $('formError').classList.remove('hidden');
+        }
+
+        function clearFormError() {
+          $('formError').textContent = '';
+          $('formError').classList.add('hidden');
+        }
+
+        function showErrorPanel(message) {
+          $('errorMessage').textContent = message;
+          $('errorPanel').classList.remove('hidden');
+          $('resultPanel').classList.add('hidden');
+          $('errorPanel').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        }
+
+        function hideErrorPanel() {
+          $('errorPanel').classList.add('hidden');
+        }
+
+        function toast(message, type = '') {
+          const container = $('toastContainer');
+          const item = document.createElement('div');
+          item.className = `toast ${type}`.trim();
+          item.textContent = message;
+          container.appendChild(item);
+          requestAnimationFrame(() => item.classList.add('show'));
+          window.setTimeout(() => {
+            item.classList.remove('show');
+            window.setTimeout(() => item.remove(), 300);
+          }, 2600);
+        }
+
+        function formatBytes(bytes) {
+          if (!Number.isFinite(bytes) || bytes <= 0) return '0 B';
+          if (bytes < 1024) return `${bytes} B`;
+          if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+          return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+        }
+
+        function formatDuration(ms) {
+          if (!Number.isFinite(ms) || ms < 0) return '—';
+          if (ms < 1000) return `${Math.round(ms)} ms`;
+          const seconds = ms / 1000;
+          if (seconds < 60) return `${seconds.toFixed(1)} 秒`;
+          const minutes = Math.floor(seconds / 60);
+          return `${minutes} 分 ${Math.round(seconds % 60)} 秒`;
+        }
+
+        function formatClock(seconds) {
+          const safe = Math.max(0, Math.floor(seconds));
+          return `${String(Math.floor(safe / 60)).padStart(2, '0')}:${String(safe % 60).padStart(2, '0')}`;
+        }
+
+        function makeRequestId() {
+          if (window.crypto && typeof window.crypto.randomUUID === 'function') {
+            return window.crypto.randomUUID();
+          }
+          return `req-${Date.now()}-${Math.random().toString(16).slice(2)}`;
+        }
+
+        function setConnectionResult(text, kind = '') {
+          $('connectionResult').textContent = text;
+          $('connectionResult').className = `connection-result ${kind}`.trim();
+        }
+
+        async function checkHealth({ quiet = false } = {}) {
+          setBackendStatus('checking', '检查后端…');
+          try {
+            const response = await fetch(apiUrl('/api/galgame/health'), { cache: 'no-store' });
+            const payload = await response.json().catch(() => null);
+            if (!response.ok || !payload || !payload.success) {
+              throw new Error((payload && payload.error) || `HTTP ${response.status}`);
+            }
+            const data = payload.data || {};
+            if (data.aiConfigured === false) {
+              setBackendStatus('warn', `后端已连接 · 未配置 AI Key`);
+              if (!quiet) {
+                setConnectionResult('后端已连接，但未配置 AI Key', 'error');
+                showFormError('后端已连接，但没有配置 AI_API_KEY。请先设置后端环境变量 AI_API_KEY 再生成。');
+              }
+              return false;
+            }
+            setBackendStatus('ok', `后端已连接 · ${data.model || '未知模型'}`);
+            if (!quiet) {
+              clearFormError();
+              setConnectionResult('连接成功', 'ok');
+              toast('后端连接成功', 'success');
+            }
+            return true;
+          } catch (error) {
+            setBackendStatus('error', '后端未连接');
+            if (!quiet) {
+              setConnectionResult(`连接失败：${error.message}`, 'error');
+              showFormError(
+                `无法连接后端。请确认 Spring Boot 已在 ${getApiBase() || '同源 /api'} 启动，或检查连接设置。`,
+              );
+            }
+            return false;
+          }
+        }
+
+        function renderStages() {
+          const list = $('stageList');
+          list.innerHTML = '';
+          STAGES.forEach((stage) => {
+            const item = document.createElement('li');
+            item.dataset.stage = stage.key;
+            const dot = document.createElement('span');
+            dot.className = 'stage-dot';
+            const copy = document.createElement('div');
+            const title = document.createElement('strong');
+            title.textContent = stage.title;
+            const detail = document.createElement('small');
+            detail.textContent = stage.detail;
+            copy.appendChild(title);
+            copy.appendChild(detail);
+            item.appendChild(dot);
+            item.appendChild(copy);
+            list.appendChild(item);
+          });
+        }
+
+        function setStage(key, options = {}) {
+          const { percent, message, failed = false, done = false } = options;
+          const foundIndex = STAGES.findIndex((stage) => stage.key === key);
+          const effectiveIndex = done
+            ? STAGES.length
+            : foundIndex >= 0
+              ? foundIndex
+              : state.currentStageIndex;
+          state.currentStageIndex = effectiveIndex;
+
+          const items = Array.from($('stageList').children);
+          items.forEach((item, index) => {
+            item.classList.toggle('done', done || index < effectiveIndex);
+            item.classList.toggle('active', !done && !failed && index === effectiveIndex);
+            item.classList.toggle('failed', !done && failed && index === effectiveIndex);
+            item.classList.toggle('pending', !done && index > effectiveIndex);
+          });
+
+          if (typeof percent === 'number') {
+            state.currentPercent = Math.max(
+              state.currentPercent,
+              Math.min(100, Math.max(0, percent)),
+            );
+            $('progressFill').style.width = `${state.currentPercent}%`;
+            $('progressFill').parentElement.setAttribute(
+              'aria-valuenow',
+              String(Math.round(state.currentPercent)),
+            );
+          }
+
+          if (message) {
+            $('progressSummary').textContent = message;
+          }
+        }
+
+        function startElapsed() {
+          stopElapsed();
+          state.startTime = Date.now();
+          $('elapsed').textContent = '00:00';
+          state.elapsedTimer = window.setInterval(() => {
+            $('elapsed').textContent = formatClock((Date.now() - state.startTime) / 1000);
+          }, 250);
+        }
+
+        function stopElapsed() {
+          if (state.elapsedTimer) {
+            window.clearInterval(state.elapsedTimer);
+            state.elapsedTimer = null;
+          }
+        }
+
+        function startCreep() {
+          stopCreep();
+          state.creepTimer = window.setInterval(() => {
+            if (!state.generating) return;
+            if (state.currentStageIndex === 2 && state.currentPercent < 78) {
+              state.currentPercent = Math.min(78, state.currentPercent + 1);
+              $('progressFill').style.width = `${state.currentPercent}%`;
+            }
+          }, 3500);
+        }
+
+        function stopCreep() {
+          if (state.creepTimer) {
+            window.clearInterval(state.creepTimer);
+            state.creepTimer = null;
+          }
+        }
+
+        function clearFallbackTimers() {
+          for (const timer of state.fallbackTimers) {
+            window.clearTimeout(timer);
+          }
+          state.fallbackTimers = [];
+        }
+
+        function scheduleFallbackStages() {
+          clearFallbackTimers();
+          state.fallbackTimers.push(
+            window.setTimeout(() => {
+              if (state.generating && state.progressSupported !== true) {
+                setStage('parse', { percent: 8, message: '正在解析论文…' });
+              }
+            }, 1200),
+          );
+          state.fallbackTimers.push(
+            window.setTimeout(() => {
+              if (state.generating && state.progressSupported !== true) {
+                setStage('assets', { percent: 15, message: '正在读取 WebGAL 素材…' });
+              }
+            }, 3000),
+          );
+          state.fallbackTimers.push(
+            window.setTimeout(() => {
+              if (state.generating && state.progressSupported !== true) {
+                setStage('ai', { percent: 25, message: 'AI 正在生成角色设定与剧本…' });
+              }
+            }, 4800),
+          );
+        }
+
+        function applyServerProgress(progress) {
+          if (!progress || typeof progress !== 'object') return;
+          state.progressSupported = true;
+          const stage = progress.stage || '';
+          if (progress.failed || stage === 'failed') {
+            const fallbackStage = STAGES[state.currentStageIndex]
+              ? STAGES[state.currentStageIndex].key
+              : 'parse';
+            setStage(stage === 'failed' ? fallbackStage : stage, {
+              failed: true,
+              percent: progress.percent,
+              message: progress.message || '生成失败',
+            });
+            return;
+          }
+          if (progress.done || stage === 'done') {
+            setStage('done', {
+              done: true,
+              percent: 100,
+              message: progress.message || '生成完成',
+            });
+            return;
+          }
+          const nextStageIndex = STAGES.findIndex((item) => item.key === stage);
+          if (nextStageIndex >= 0) {
+            if (nextStageIndex < state.currentStageIndex) return;
+            setStage(stage, {
+              percent: progress.percent,
+              message: progress.message || '',
+            });
+          }
+        }
+
+        async function pollProgress() {
+          if (!state.generating || !state.activeRequestId || state.pollInFlight) return;
+          state.pollInFlight = true;
+          const requestId = state.activeRequestId;
+          try {
+            const response = await fetch(
+              apiUrl(`/api/galgame/progress/${encodeURIComponent(requestId)}`),
+              {
+                headers: { 'X-API-Key': getApiKey() },
+                cache: 'no-store',
+              },
+            );
+            if (state.activeRequestId !== requestId) return;
+            if (response.status === 400 || response.status === 404) {
+              state.progressMisses += 1;
+              if (state.progressMisses >= 4) {
+                state.progressSupported = false;
+              }
+              return;
+            }
+            if (!response.ok) return;
+            const payload = await response.json().catch(() => null);
+            if (state.activeRequestId === requestId && payload && payload.success) {
+              state.progressMisses = 0;
+              applyServerProgress(payload.data);
+            }
+          } catch {
+            // The generate request will surface the real failure. Polling is best-effort.
+          } finally {
+            state.pollInFlight = false;
+          }
+        }
+
+        function beginProgress(message) {
+          state.currentPercent = 0;
+          state.currentStageIndex = 0;
+          state.progressSupported = null;
+          state.progressMisses = 0;
+          state.pollInFlight = false;
+          state.jobTerminal = false;
+          stopProgressPolling();
+          $('progressPanel').classList.remove('hidden');
+          $('resultPanel').classList.add('hidden');
+          hideErrorPanel();
+          $('progressFill').style.width = '0%';
+          $('progressSummary').textContent = message || '正在准备…';
+          if (window.matchMedia('(max-width: 900px)').matches) {
+            $('progressPanel').scrollIntoView({ behavior: 'smooth', block: 'start' });
+          }
+          setStage('parse', { percent: 0, message: message || '正在准备…' });
+          startElapsed();
+          startCreep();
+          scheduleFallbackStages();
+        }
+
+        function startProgress(requestId) {
+          stopJobStreaming();
+          state.activeRequestId = requestId;
+          beginProgress('正在上传论文…');
+          state.progressTimer = window.setInterval(pollProgress, 600);
+          void pollProgress();
+        }
+
+        async function startJobProgress(jobId, startedAt) {
+          stopProgressPolling();
+          stopJobStreaming();
+          state.activeJobId = jobId;
+          state.jobTerminal = false;
+          beginProgress('任务已提交，正在等待进度…');
+          await watchJob(jobId, startedAt);
+        }
+
+        function stopProgressPolling() {
+          if (state.progressTimer) {
+            window.clearInterval(state.progressTimer);
+            state.progressTimer = null;
+          }
+        }
+
+        function stopJobStreaming() {
+          if (state.jobAbortController) {
+            try {
+              state.jobAbortController.abort();
+            } catch {
+              // ignore
+            }
+            state.jobAbortController = null;
+          }
+          if (state.jobPollTimer) {
+            window.clearTimeout(state.jobPollTimer);
+            state.jobPollTimer = null;
+          }
+          state.activeJobId = '';
+        }
+
+        function finishProgress() {
+          stopProgressPolling();
+          stopJobStreaming();
+          stopElapsed();
+          stopCreep();
+          clearFallbackTimers();
+          state.activeRequestId = '';
+          state.jobTerminal = true;
+          setStage('done', { done: true, percent: 100, message: '生成完成' });
+        }
+
+        function failProgress(message) {
+          stopProgressPolling();
+          stopJobStreaming();
+          stopElapsed();
+          stopCreep();
+          clearFallbackTimers();
+          state.activeRequestId = '';
+          state.jobTerminal = true;
+          setStage(
+            STAGES[state.currentStageIndex] ? STAGES[state.currentStageIndex].key : 'ai',
+            { failed: true, message: message || '生成失败' },
+          );
+        }
+
+        function applyJobView(view, startedAt) {
+          if (!view || typeof view !== 'object') return false;
+          if (view.status === 'SUCCEEDED') {
+            state.jobTerminal = true;
+            if (view.result) {
+              renderResult(view.result, Date.now() - (startedAt || Date.now()));
+            } else {
+              const message = '生成完成但结果为空，请查看后端日志。';
+              failProgress(message);
+              showErrorPanel(message);
+            }
+            return true;
+          }
+          if (view.status === 'FAILED') {
+            state.jobTerminal = true;
+            const message = view.error || view.message || '生成失败';
+            failProgress(message);
+            showErrorPanel(message);
+            return true;
+          }
+          applyServerProgress({
+            stage: view.stage,
+            percent: view.percent,
+            message: view.message,
+            done: false,
+            failed: false,
+          });
+          return false;
+        }
+
+        function handleSseFrame(frame, startedAt) {
+          const lines = frame.split(/\r?\n/);
+          let eventName = 'message';
+          const dataLines = [];
+          for (const line of lines) {
+            if (!line || line.startsWith(':')) continue;
+            if (line.startsWith('event:')) {
+              eventName = line.slice(6).trim();
+            } else if (line.startsWith('data:')) {
+              dataLines.push(line.slice(5).replace(/^ /, ''));
+            }
+          }
+          if (!dataLines.length) return;
+          let data;
+          try {
+            data = JSON.parse(dataLines.join('\n'));
+          } catch {
+            return;
+          }
+          if (eventName === 'progress' || eventName === 'snapshot') {
+            applyJobView(data, startedAt);
+          } else if (eventName === 'done') {
+            state.jobTerminal = true;
+            const result = data && data.result ? data.result : data;
+            renderResult(result || {}, Date.now() - (startedAt || Date.now()));
+          } else if (eventName === 'error') {
+            state.jobTerminal = true;
+            const message = (data && (data.error || data.message)) || '生成失败';
+            failProgress(message);
+            showErrorPanel(message);
+          } else if (eventName === 'message') {
+            applyJobView(data, startedAt);
+          }
+        }
+
+        function pollJob(jobId, startedAt) {
+          return new Promise((resolve) => {
+            const poll = async () => {
+              if (state.jobTerminal || state.activeJobId !== jobId) {
+                resolve();
+                return;
+              }
+              try {
+                const response = await fetch(apiUrl(`/api/galgame/jobs/${encodeURIComponent(jobId)}`), {
+                  headers: { 'X-API-Key': getApiKey() },
+                  cache: 'no-store',
+                });
+                if (state.jobTerminal || state.activeJobId !== jobId) {
+                  resolve();
+                  return;
+                }
+                const payload = await response.json().catch(() => null);
+                if (response.status === 401) {
+                  const message = 'API Key 无效或缺失，请在连接设置中检查 X-API-Key。';
+                  $('settings').open = true;
+                  $('apiKey').focus();
+                  failProgress(message);
+                  showErrorPanel(message);
+                  resolve();
+                  return;
+                }
+                if (response.ok && payload && payload.success) {
+                  const terminal = applyJobView(payload.data, startedAt);
+                  if (terminal) {
+                    resolve();
+                    return;
+                  }
+                } else if (response.status === 400 || response.status === 404) {
+                  const message = (payload && payload.error) || '生成任务不存在或已过期';
+                  failProgress(message);
+                  showErrorPanel(message);
+                  resolve();
+                  return;
+                }
+              } catch {
+                // Keep polling through transient network errors.
+              }
+              if (Date.now() - (startedAt || Date.now()) > 30 * 60 * 1000) {
+                const message = '生成超时，请检查后端状态或重试。';
+                failProgress(message);
+                showErrorPanel(message);
+                resolve();
+                return;
+              }
+              state.jobPollTimer = window.setTimeout(poll, 1000);
+            };
+            void poll();
+          });
+        }
+
+        async function watchJob(jobId, startedAt) {
+          const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+          state.jobAbortController = controller;
+          try {
+            const response = await fetch(apiUrl(`/api/galgame/jobs/${encodeURIComponent(jobId)}/events`), {
+              headers: {
+                'X-API-Key': getApiKey(),
+                Accept: 'text/event-stream',
+              },
+              cache: 'no-store',
+              signal: controller ? controller.signal : undefined,
+            });
+            const contentType = response.headers.get('content-type') || '';
+            if (!response.ok || !response.body || !contentType.includes('text/event-stream')) {
+              throw new Error(`SSE unavailable (HTTP ${response.status})`);
+            }
+            const reader = response.body.getReader();
+            const decoder = new TextDecoder();
+            let buffer = '';
+            while (!state.jobTerminal) {
+              const { value, done } = await reader.read();
+              if (done) break;
+              buffer += decoder.decode(value, { stream: true });
+              const frames = buffer.split(/\r?\n\r?\n/);
+              buffer = frames.pop();
+              for (const frame of frames) {
+                if (frame.trim()) handleSseFrame(frame, startedAt);
+                if (state.jobTerminal) {
+                  if (controller) controller.abort();
+                  return;
+                }
+              }
+            }
+            if (!state.jobTerminal) {
+              await pollJob(jobId, startedAt);
+            }
+          } catch (error) {
+            if (state.jobTerminal || (error && error.name === 'AbortError')) {
+              return;
+            }
+            await pollJob(jobId, startedAt);
+          } finally {
+            if (state.jobAbortController === controller) {
+              state.jobAbortController = null;
+            }
+          }
+        }
+
+        function setGenerating(generating) {
+          state.generating = generating;
+          const button = $('generateButton');
+          button.disabled = generating;
+          button.querySelector('.button-label').textContent = generating ? '正在生成…' : '开始生成';
+          button.querySelector('.button-spinner').classList.toggle('hidden', !generating);
+          for (const id of [
+            'paperFile',
+            'characterPrompt',
+            'questionCount',
+            'figureFile',
+            'apiBase',
+            'apiKey',
+            'testConnection',
+            'generateAgain',
+            'retryButton',
+          ]) {
+            const element = $(id);
+            if (element) element.disabled = generating;
+          }
+          $('dropZone').classList.toggle('is-disabled', generating);
+        }
+
+        function setFile(file) {
+          clearFormError();
+          if (!file) {
+            state.file = null;
+            $('paperFile').value = '';
+            updateFileMeta();
+            return;
+          }
+          const extension = file.name.includes('.')
+            ? file.name.split('.').pop().toLowerCase()
+            : '';
+          if (!SUPPORTED_EXTENSIONS.includes(extension)) {
+            state.file = null;
+            $('paperFile').value = '';
+            updateFileMeta();
+            showFormError('仅支持 PDF、DOCX、TXT 文件。');
+            return;
+          }
+          if (file.size > MAX_FILE_SIZE) {
+            state.file = null;
+            $('paperFile').value = '';
+            updateFileMeta();
+            showFormError('文件超过 20MB 限制。');
+            return;
+          }
+          if (file.size === 0) {
+            state.file = null;
+            $('paperFile').value = '';
+            updateFileMeta();
+            showFormError('文件内容为空。');
+            return;
+          }
+          state.file = file;
+          updateFileMeta();
+        }
+
+        function updateFileMeta() {
+          const meta = $('fileMeta');
+          if (!state.file) {
+            meta.classList.add('hidden');
+            $('fileName').textContent = '';
+            $('fileSize').textContent = '';
+            return;
+          }
+          meta.classList.remove('hidden');
+          $('fileName').textContent = state.file.name;
+          $('fileSize').textContent = formatBytes(state.file.size);
+        }
+
+        function renderAssetStrip(assets) {
+          const strip = $('assetStrip');
+          strip.innerHTML = '';
+          const groups = [
+            ['背景', assets && assets.backgrounds],
+            ['BGM', assets && assets.bgm],
+            ['特效', assets && assets.effects],
+          ];
+          for (const [label, items] of groups) {
+            if (!Array.isArray(items) || items.length === 0) continue;
+            const row = document.createElement('div');
+            row.className = 'asset-group';
+            const tag = document.createElement('span');
+            tag.className = 'asset-label';
+            tag.textContent = label;
+            row.appendChild(tag);
+            for (const item of items.slice(0, 6)) {
+              const chip = document.createElement('span');
+              chip.className = 'asset-chip';
+              chip.textContent = item;
+              row.appendChild(chip);
+            }
+            if (items.length > 6) {
+              const more = document.createElement('span');
+              more.className = 'asset-chip more';
+              more.textContent = `+${items.length - 6}`;
+              row.appendChild(more);
+            }
+            strip.appendChild(row);
+          }
+        }
+
+        async function loadAssets() {
+          const select = $('figureFile');
+          const previousSelection = select.value;
+          try {
+            const response = await fetch(apiUrl('/api/galgame/assets'), { cache: 'no-store' });
+            const payload = await response.json().catch(() => null);
+            if (!response.ok || !payload || !payload.success) {
+              throw new Error((payload && payload.error) || `HTTP ${response.status}`);
+            }
+            state.assets = payload.data || {};
+            const figures = Array.isArray(state.assets.figures) ? state.assets.figures : [];
+            select.innerHTML = '';
+            const none = document.createElement('option');
+            none.value = '';
+            none.textContent = '不使用立绘';
+            select.appendChild(none);
+            for (const figure of figures) {
+              const option = document.createElement('option');
+              option.value = figure;
+              option.textContent = figure;
+              select.appendChild(option);
+            }
+            const preferred = figures.includes('character.jpg')
+              ? 'character.jpg'
+              : figures[0] || '';
+            const selected = figures.includes(previousSelection) ? previousSelection : preferred;
+            select.value = selected;
+            renderAssetStrip(state.assets);
+            $('assetHint').textContent = figures.length
+              ? `共 ${figures.length} 个可选立绘，当前选择 ${selected || '无'}。`
+              : '素材清单中没有立绘，将生成无立绘版本。';
+          } catch {
+            state.assets = null;
+            $('assetHint').textContent = '素材清单读取失败；仍可生成，后端会使用默认资源。';
+            const strip = $('assetStrip');
+            strip.innerHTML = '';
+          }
+        }
+
+        function renderResult(data, wallClockMs) {
+          finishProgress();
+          $('progressPanel').classList.add('hidden');
+          hideErrorPanel();
+          $('resultPanel').classList.remove('hidden');
+          $('resultTitle').textContent = data.paperTitle || data.sourceName || '未命名论文';
+          $('resultModel').textContent = data.model || '—';
+          $('resultDuration').textContent = formatDuration(
+            typeof data.durationMs === 'number' ? data.durationMs : wallClockMs,
+          );
+          const generatedQuestionCount = String(data.script || '')
+            .split('\n')
+            .filter((line) => line.trim().startsWith('choose:')).length;
+          $('resultQuestions').textContent = generatedQuestionCount
+            ? `${generatedQuestionCount} 道`
+            : '—';
+          $('resultLength').textContent = `${data.scriptLength || (data.script || '').length} 字符`;
+          $('resultPath').textContent = data.outputPath || '—';
+          $('scriptPreview').textContent = data.script || '';
+          state.scriptExpanded = false;
+          $('scriptPreview').classList.add('collapsed');
+          $('toggleScript').textContent = '展开';
+          $('resultPanel').scrollIntoView({ behavior: 'smooth', block: 'start' });
+          toast('生成完成，start.txt 已更新', 'success');
+        }
+
+        async function generateSync(formData, apiKey) {
+          const requestId = makeRequestId();
+          formData.append('requestId', requestId);
+          startProgress(requestId);
+          const response = await fetch(apiUrl('/api/galgame/generate'), {
+            method: 'POST',
+            headers: { 'X-API-Key': apiKey },
+            body: formData,
+          });
+          const payload = await response.json().catch(() => null);
+          if (!response.ok || !payload || !payload.success) {
+            if (response.status === 401) {
+              $('settings').open = true;
+              $('apiKey').focus();
+              throw new Error('API Key 无效或缺失，请在连接设置中检查 X-API-Key。');
+            }
+            if (response.status === 413) {
+              throw new Error('上传文件超过后端大小限制（20MB）。');
+            }
+            if (response.status === 502) {
+              throw new Error((payload && payload.error) || 'AI 服务调用失败，请检查后端 AI 配置。');
+            }
+            throw new Error((payload && payload.error) || `请求失败（HTTP ${response.status}）`);
+          }
+          renderResult(payload.data || {}, Date.now() - state.startTime);
+        }
+
+        async function generate() {
+          if (state.generating) return;
+          clearFormError();
+          hideErrorPanel();
+
+          if (!state.file) {
+            showFormError('请先选择论文文件。');
+            $('dropZone').focus();
+            return;
+          }
+          const apiKey = getApiKey();
+          if (!apiKey) {
+            showFormError('请填写 X-API-Key。开发环境默认值见 backend/README.md。');
+            $('settings').open = true;
+            $('apiKey').focus();
+            return;
+          }
+
+          const formData = new FormData();
+          formData.append('file', state.file, state.file.name);
+          const characterPrompt = $('characterPrompt').value.trim();
+          if (characterPrompt) formData.append('characterPrompt', characterPrompt);
+          const questionCount = $('questionCount').value;
+          if (questionCount) formData.append('questionCount', questionCount);
+          const figureFile = $('figureFile').value;
+          if (figureFile) formData.append('figureFile', figureFile);
+
+          const startedAt = Date.now();
+          setGenerating(true);
+          beginProgress('正在提交生成任务…');
+
+          try {
+            const response = await fetch(apiUrl('/api/galgame/generate/async'), {
+              method: 'POST',
+              headers: { 'X-API-Key': apiKey },
+              body: formData,
+            });
+            const payload = await response.json().catch(() => null);
+
+            // Older backends do not have the async endpoint: keep the page usable.
+            if (response.status === 404 || response.status === 405) {
+              await generateSync(formData, apiKey);
+              return;
+            }
+
+            if (!response.ok || !payload || !payload.success) {
+              if (response.status === 401) {
+                $('settings').open = true;
+                $('apiKey').focus();
+                throw new Error('API Key 无效或缺失，请在连接设置中检查 X-API-Key。');
+              }
+              if (response.status === 413) {
+                throw new Error('上传文件超过后端大小限制（20MB）。');
+              }
+              if (response.status === 429) {
+                throw new Error((payload && payload.error) || '生成队列已满，请稍后重试。');
+              }
+              if (response.status === 502) {
+                throw new Error((payload && payload.error) || 'AI 服务调用失败，请检查后端 AI 配置。');
+              }
+              throw new Error((payload && payload.error) || `请求失败（HTTP ${response.status}）`);
+            }
+
+            const job = payload.data;
+            if (!job || !job.jobId) {
+              throw new Error('后端未返回有效的生成任务 ID。');
+            }
+            await startJobProgress(job.jobId, startedAt);
+          } catch (error) {
+            const message = error && error.name === 'TypeError'
+              ? '无法连接后端，请检查连接设置与后端是否已启动。'
+              : error && error.message
+                ? error.message
+                : String(error);
+            failProgress(message);
+            showErrorPanel(message);
+          } finally {
+            stopProgressPolling();
+            stopJobStreaming();
+            setGenerating(false);
+          }
+        }
+
+        async function copyScript() {
+          const text = $('scriptPreview').textContent || '';
+          if (!text) return;
+          try {
+            await navigator.clipboard.writeText(text);
+            toast('脚本已复制到剪贴板', 'success');
+          } catch {
+            const helper = document.createElement('textarea');
+            helper.value = text;
+            helper.style.position = 'fixed';
+            helper.style.opacity = '0';
+            document.body.appendChild(helper);
+            helper.select();
+            try {
+              document.execCommand('copy');
+              toast('脚本已复制到剪贴板', 'success');
+            } catch {
+              toast('复制失败，请手动选择脚本内容', 'error');
+            } finally {
+              helper.remove();
+            }
+          }
+        }
+
+        function bindEvents() {
+          const dropZone = $('dropZone');
+          const fileInput = $('paperFile');
+
+          dropZone.addEventListener('click', (event) => {
+            if (state.generating) return;
+            if (event.target.closest('#clearFile')) return;
+            fileInput.click();
+          });
+          dropZone.addEventListener('keydown', (event) => {
+            if (state.generating) return;
+            if (event.key === 'Enter' || event.key === ' ') {
+              event.preventDefault();
+              fileInput.click();
+            }
+          });
+          fileInput.addEventListener('click', (event) => event.stopPropagation());
+          fileInput.addEventListener('change', () => {
+            setFile(fileInput.files && fileInput.files[0]);
+          });
+          $('clearFile').addEventListener('click', (event) => {
+            event.stopPropagation();
+            if (state.generating) return;
+            setFile(null);
+          });
+
+          for (const eventName of ['dragenter', 'dragover']) {
+            dropZone.addEventListener(eventName, (event) => {
+              event.preventDefault();
+              if (!state.generating) dropZone.classList.add('is-dragging');
+            });
+          }
+          for (const eventName of ['dragleave', 'dragend']) {
+            dropZone.addEventListener(eventName, () => dropZone.classList.remove('is-dragging'));
+          }
+          dropZone.addEventListener('drop', (event) => {
+            event.preventDefault();
+            dropZone.classList.remove('is-dragging');
+            if (state.generating) return;
+            const file = event.dataTransfer && event.dataTransfer.files
+              ? event.dataTransfer.files[0]
+              : null;
+            setFile(file);
+          });
+
+          $('generateButton').addEventListener('click', generate);
+          $('generateAgain').addEventListener('click', () => {
+            $('resultPanel').classList.add('hidden');
+            $('progressPanel').classList.add('hidden');
+            hideErrorPanel();
+            clearFormError();
+            $('dropZone').scrollIntoView({ behavior: 'smooth', block: 'center' });
+          });
+          $('retryButton').addEventListener('click', () => {
+            hideErrorPanel();
+            $('progressPanel').classList.add('hidden');
+            $('dropZone').scrollIntoView({ behavior: 'smooth', block: 'center' });
+          });
+          $('toggleScript').addEventListener('click', () => {
+            state.scriptExpanded = !state.scriptExpanded;
+            $('scriptPreview').classList.toggle('collapsed', !state.scriptExpanded);
+            $('toggleScript').textContent = state.scriptExpanded ? '收起' : '展开';
+          });
+          $('copyScript').addEventListener('click', copyScript);
+
+          $('apiBase').addEventListener('input', () => {
+            writeStorage(STORAGE_BASE, $('apiBase').value.trim());
+            updateEffectiveBase();
+            setConnectionResult('');
+          });
+          $('apiBase').addEventListener('change', async () => {
+            clearFormError();
+            await checkHealth({ quiet: true });
+            await loadAssets();
+          });
+          $('apiKey').addEventListener('input', () => {
+            writeStorage(STORAGE_KEY, $('apiKey').value);
+            setConnectionResult('');
+          });
+          $('testConnection').addEventListener('click', async () => {
+            setConnectionResult('正在连接…');
+            await checkHealth();
+            await loadAssets();
+          });
+        }
+
+        function initializeSettings() {
+          $('apiBase').value = readStorage(STORAGE_BASE);
+          $('apiKey').value = readStorage(STORAGE_KEY);
+          updateEffectiveBase();
+        }
+
+        function initialize() {
+          renderStages();
+          initializeSettings();
+          bindEvents();
+          setStage('parse', { percent: 0, message: '等待开始' });
+          void checkHealth({ quiet: true });
+          void loadAssets();
+        }
+
+        initialize();
+      })();
+    </script>
+  </body>
+</html>

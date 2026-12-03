@@ -1,0 +1,24 @@
+.env
+*.log
+backend/target/
+backend/data/
+core/venv/
+WebGAL/node_modules/
+WebGAL/packages/parser/build/
+WebGAL/packages/webgal/dist/
+_backup_20261008/
+
+# 个人资料 / 课程与考试文件（不公开）
+简历.docx
+core/parser/*.pdf
+core/parser/*.docx
+
+# Python
+__pycache__/
+*.py[cod]
+
+# WebGAL 预编译 server 二进制（体积大，可用 yarn pkg 重新生成）
+WebGAL/packages/server/index-linux
+WebGAL/packages/server/index-macos
+WebGAL/packages/server/index-win.exe
+

@@ -1,0 +1,20 @@
+ARG REGISTRY=docker.io
+FROM ${REGISTRY}/library/maven:3.9-eclipse-temurin-21 AS build
+WORKDIR /build
+COPY backend/pom.xml ./pom.xml
+RUN mvn -q -DskipTests dependency:go-offline
+COPY backend/src ./src
+RUN mvn -q -DskipTests package
+
+FROM ${REGISTRY}/library/eclipse-temurin:21-jre-alpine
+RUN apk add --no-cache curl \
+    && addgroup -S app \
+    && adduser -S app -G app
+WORKDIR /app
+COPY --from=build /build/target/arkgalgame-backend-0.1.0.jar /app/app.jar
+COPY scripts_generator/nene.txt /app/config/nene.txt
+RUN chown -R app:app /app
+USER app
+EXPOSE 5000
+ENV JAVA_OPTS="-XX:MaxRAMPercentage=75 -XX:+UseG1GC"
+ENTRYPOINT ["sh", "-c", "java $JAVA_OPTS -jar /app/app.jar"]

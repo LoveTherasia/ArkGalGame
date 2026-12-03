@@ -1,0 +1,28 @@
+{
+ "figures": [
+  "stand_a.png",
+  "stand_b.png",
+  "stand_c.png",
+  "stand_d.png",
+  "stand.png",
+  "stand2.png",
+  "character.jpg"
+ ],
+ "backgrounds": [
+  "bg_bedroom.png",
+  "bg_bedroom2.png",
+  "bg_classroom.png",
+  "bg_road.png",
+  "bg_livingroom.png",
+  "bg.png"
+ ],
+ "bgm": [
+  "s_Title.mp3"
+ ],
+ "effects": [
+  "rain",
+  "snow",
+  "heavySnow",
+  "cherryBlossoms"
+ ]
+}

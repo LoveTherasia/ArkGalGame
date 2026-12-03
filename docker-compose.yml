@@ -1,0 +1,100 @@
+name: arkgalgame
+
+services:
+  postgres:
+    image: ${DOCKER_REGISTRY:-docker.io}/library/postgres:16-alpine
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-arkgalgame}
+      POSTGRES_USER: ${POSTGRES_USER:-arkgalgame}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+  redis:
+    image: ${DOCKER_REGISTRY:-docker.io}/library/redis:7-alpine
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?set REDIS_PASSWORD in .env}
+    command: ["sh", "-c", "redis-server --appendonly yes --requirepass \"$$REDIS_PASSWORD\""]
+    volumes:
+      - redisdata:/data
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli -a \"$$REDIS_PASSWORD\" ping | grep -q PONG"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+  backend:
+    build:
+      context: .
+      dockerfile: deploy/Dockerfile.backend
+      args:
+        REGISTRY: ${DOCKER_REGISTRY:-docker.io}
+    image: arkgalgame-backend:local
+    environment:
+      SPRING_PROFILES_ACTIVE: prod
+      AI_API_KEY: ${AI_API_KEY:?set AI_API_KEY in .env}
+      AI_BASE_URL: ${AI_BASE_URL:-https://api.deepseek.com}
+      AI_MODEL: ${AI_MODEL:-deepseek-chat}
+      GALGAME_API_KEY: ${GALGAME_API_KEY:?set GALGAME_API_KEY in .env}
+      GALGAME_ALLOWED_ORIGINS: ${GALGAME_ALLOWED_ORIGINS:-http://localhost}
+      DB_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB:-arkgalgame}
+      DB_USERNAME: ${POSTGRES_USER:-arkgalgame}
+      DB_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?set REDIS_PASSWORD in .env}
+      WEBGAL_BASE_DIR: /app/webgal
+      WEBGAL_GAME_ROOT: game
+      WEBGAL_START_FILE: ""
+      CHARACTER_PROMPT_FILE: /app/config/nene.txt
+      JAVA_OPTS: ${JAVA_OPTS:--XX:MaxRAMPercentage=75 -XX:+UseG1GC}
+    volumes:
+      - ${GAME_DATA_DIR:-./WebGAL/packages/webgal/public/game}:/app/webgal/game
+    user: "${APP_UID:-1000}:${APP_GID:-1000}"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:5000/actuator/health | grep -q '\"status\":\"UP\"'"]
+      interval: 30s
+      timeout: 5s
+      start_period: 60s
+      retries: 3
+    restart: unless-stopped
+    expose:
+      - "5000"
+
+  nginx:
+    build:
+      context: .
+      dockerfile: deploy/Dockerfile.nginx
+      args:
+        REGISTRY: ${DOCKER_REGISTRY:-docker.io}
+    image: arkgalgame-nginx:local
+    ports:
+      - "${HTTP_PORT:-80}:80"
+    volumes:
+      - ${GAME_DATA_DIR:-./WebGAL/packages/webgal/public/game}:/usr/share/nginx/html/game:ro
+      - ./deploy/nginx.conf:/etc/nginx/conf.d/default.conf:ro
+    depends_on:
+      backend:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1/healthz >/dev/null"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+    restart: unless-stopped
+
+volumes:
+  pgdata:
+  redisdata:
